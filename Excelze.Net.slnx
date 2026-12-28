@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/Excelze.Net/Excelze.Net.csproj" />
+  <Project Path="tests/Excelze.Net.Tests/Excelze.Net.Tests.csproj" />
+</Solution>
