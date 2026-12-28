@@ -5,6 +5,55 @@ namespace Excelze.Net;
 
 public sealed partial class File
 {
+    /// <summary>Gets the height of a worksheet row in points.</summary>
+    public double GetRowHeight(string sheet, int row)
+    {
+        ValidateRowNumber(row);
+        lock (_sync)
+        {
+            return GetWorksheet(sheet).Rows.TryGetValue(row, out var value) ? value.Height : Constants.DefaultRowHeight;
+        }
+    }
+
+    /// <summary>Sets the height of a worksheet row in points.</summary>
+    public void SetRowHeight(string sheet, int row, double height)
+    {
+        ValidateRowNumber(row);
+        if (double.IsNaN(height) || double.IsInfinity(height) || height < 0 || height > Constants.MaxRowHeight)
+        {
+            throw Errors.RowHeight();
+        }
+
+        lock (_sync)
+        {
+            var worksheet = GetWorksheet(sheet);
+            var visible = worksheet.Rows.TryGetValue(row, out var current) ? current.Visible : true;
+            worksheet.Rows[row] = new RowValue(height, visible);
+        }
+    }
+
+    /// <summary>Gets whether a worksheet row is visible.</summary>
+    public bool GetRowVisible(string sheet, int row)
+    {
+        ValidateRowNumber(row);
+        lock (_sync)
+        {
+            return GetWorksheet(sheet).Rows.TryGetValue(row, out var value) ? value.Visible : true;
+        }
+    }
+
+    /// <summary>Sets whether a worksheet row is visible.</summary>
+    public void SetRowVisible(string sheet, int row, bool visible)
+    {
+        ValidateRowNumber(row);
+        lock (_sync)
+        {
+            var worksheet = GetWorksheet(sheet);
+            var height = worksheet.Rows.TryGetValue(row, out var current) ? current.Height : Constants.DefaultRowHeight;
+            worksheet.Rows[row] = new RowValue(height, visible);
+        }
+    }
+
     /// <summary>Returns worksheet rows with trailing blank cells removed.</summary>
     public IReadOnlyList<IReadOnlyList<string>> GetRows(string sheet, params Options[] options)
     {
@@ -48,6 +97,14 @@ public sealed partial class File
             CellType.Bool => value.Value == "1" ? "TRUE" : "FALSE",
             _ => value.Value
         };
+    }
+
+    private static void ValidateRowNumber(int row)
+    {
+        if (row < Constants.MinColumns || row > Constants.TotalRows)
+        {
+            throw Errors.InvalidRowNumber(row);
+        }
     }
 }
 

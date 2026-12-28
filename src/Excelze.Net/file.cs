@@ -194,12 +194,32 @@ public sealed partial class File
     private byte[] CreateWorksheet(Worksheet worksheet)
     {
         var ns = XNamespace.Get(Constants.SpreadsheetNamespace);
-        var rows = worksheet.Cells
-            .GroupBy(item => item.Key.Row)
-            .OrderBy(group => group.Key)
-            .Select(group => new XElement(ns + "row",
-                new XAttribute("r", group.Key.ToString(CultureInfo.InvariantCulture)),
-                group.OrderBy(item => item.Key.Column).Select(item => CreateCell(ns, item.Key, item.Value))));
+        var rowNumbers = worksheet.Cells.Keys.Select(item => item.Row)
+            .Concat(worksheet.Rows.Keys)
+            .Distinct()
+            .OrderBy(row => row);
+        var rows = rowNumbers.Select(rowNumber =>
+        {
+            var row = new XElement(ns + "row", new XAttribute("r", rowNumber.ToString(CultureInfo.InvariantCulture)));
+            if (worksheet.Rows.TryGetValue(rowNumber, out var rowValue))
+            {
+                if (rowValue.Height != Constants.DefaultRowHeight)
+                {
+                    row.Add(new XAttribute("ht", rowValue.Height.ToString("G17", CultureInfo.InvariantCulture)));
+                    row.Add(new XAttribute("customHeight", "1"));
+                }
+
+                if (!rowValue.Visible)
+                {
+                    row.Add(new XAttribute("hidden", "1"));
+                }
+            }
+
+            row.Add(worksheet.Cells.Where(item => item.Key.Row == rowNumber)
+                .OrderBy(item => item.Key.Column)
+                .Select(item => CreateCell(ns, item.Key, item.Value)));
+            return row;
+        });
         var children = new List<XElement>();
         if (worksheet.Columns.Count > 0)
         {

@@ -32,6 +32,7 @@ public static class Errors
     public static ExcelizeException AddVbaProject() => Create("unsupported VBA project");
     public static ExcelizeException CellCharsLength() => Create($"cell value must be 0-{Constants.TotalCellChars} characters");
     public static ExcelizeException ColumnWidth() => Create($"the width of the column must be less than or equal to {Constants.MaxColumnWidth} characters");
+    public static ExcelizeException RowHeight() => Create($"the height of the row must be less than or equal to {Constants.MaxRowHeight} points");
     public static ExcelizeException ColumnNumber() => Create($"the column number must be greater than or equal to {Constants.MinColumns} and less than or equal to {Constants.MaxColumns}");
     public static ExcelizeException Coordinates() => Create("coordinates length must be 4");
     public static ExcelizeException ExistsSheet() => Create("the same name sheet already exists");
@@ -50,6 +51,7 @@ public static class Errors
     internal static ExcelizeException InvalidCellReference(int column, int row) => Create($"invalid cell reference [{column}, {row}]");
     internal static ExcelizeException InvalidExcelDate(double value) => Create($"invalid date value {value.ToString(System.Globalization.CultureInfo.InvariantCulture)}, negative values are not supported");
     internal static ExcelizeException InvalidColumnRange() => Create("invalid column range");
+    internal static ExcelizeException InvalidRowNumber(int row) => Create($"invalid row number {row}");
     internal static ExcelizeException MaxFilePathLength() => Create($"file path length exceeds maximum limit {Constants.MaxFilePathLength} characters");
     internal static ExcelizeException UnzipSizeLimit(long limit) => Create($"unzip size exceeds maximum limit {limit} bytes");
 

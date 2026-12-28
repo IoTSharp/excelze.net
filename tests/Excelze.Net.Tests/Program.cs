@@ -48,6 +48,8 @@ internal static class Program
                 workbook.SetSheetRow("Sheet2", "A2", ["row", 2, false]);
                 workbook.SetColWidth("Sheet2", "B", "D", 20);
                 workbook.SetColVisible("Sheet2", "C", false);
+                workbook.SetRowHeight("Sheet2", 3, 30);
+                workbook.SetRowVisible("Sheet2", 3, false);
                 workbook.SetActiveSheet(1);
                 workbook.SaveAs(path);
             }
@@ -59,6 +61,8 @@ internal static class Program
             Assert.Equal("TRUE", reopened.GetCellValue("Sheet2", "C1"));
             Assert.Equal(20d, reopened.GetColWidth("Sheet2", "B"));
             Assert.False(reopened.GetColVisible("Sheet2", "C"));
+            Assert.Equal(30d, reopened.GetRowHeight("Sheet2", 3));
+            Assert.False(reopened.GetRowVisible("Sheet2", 3));
             Assert.Equal(1, reopened.GetActiveSheetIndex());
             var rows = reopened.GetRows("Sheet2");
             Assert.Equal(2, rows.Count);

@@ -304,6 +304,23 @@ public sealed partial class File : IDisposable
 
         foreach (var row in document.Descendants(ns + "row"))
         {
+            var rowNumber = ReadIntAttribute(row, "r", 0);
+            if (rowNumber < Constants.MinColumns || rowNumber > Constants.TotalRows)
+            {
+                continue;
+            }
+
+            var hasHeight = row.Attribute("ht") is not null;
+            var height = ReadDoubleAttribute(row, "ht", Constants.DefaultRowHeight);
+            var visible = !string.Equals(row.Attribute("hidden")?.Value, "1", StringComparison.Ordinal);
+            if (hasHeight || !visible)
+            {
+                worksheet.Rows[rowNumber] = new RowValue(height, visible);
+            }
+        }
+
+        foreach (var row in document.Descendants(ns + "row"))
+        {
             foreach (var cell in row.Elements(ns + "c"))
             {
                 var reference = cell.Attribute("r")?.Value;
@@ -352,10 +369,12 @@ public sealed partial class File : IDisposable
         internal int SheetId { get; }
         internal Dictionary<(int Column, int Row), CellValue> Cells { get; } = [];
         internal Dictionary<int, ColumnValue> Columns { get; } = [];
+        internal Dictionary<int, RowValue> Rows { get; } = [];
     }
 
     internal readonly record struct CellValue(CellType Type, string Value, string? Formula = null);
     internal readonly record struct ColumnValue(double Width, bool Visible);
+    internal readonly record struct RowValue(double Height, bool Visible);
 }
 
 /// <summary>Static entry points matching the top-level operations in excelize.</summary>

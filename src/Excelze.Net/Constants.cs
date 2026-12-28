@@ -12,6 +12,8 @@ internal static class Constants
     internal const int MaxSheetNameLength = 31;
     internal const double DefaultColumnWidth = 8.43;
     internal const double MaxColumnWidth = 255;
+    internal const double DefaultRowHeight = 15;
+    internal const double MaxRowHeight = 409.5;
     internal const int MaxFilePathLength = 207;
     internal const long UnzipSizeLimit = 16L * 1024 * 1024 * 1024;
     internal const long StreamChunkSize = 16L * 1024 * 1024;
