@@ -16,6 +16,8 @@ The upstream reference is `https://github.com/qax-os/excelize` at commit `1449cf
 - Workbook creation and reopening
 - Worksheet lifecycle and active-sheet selection
 - Primitive cell values, shared strings, and row traversal
+- Row and column dimensions and visibility
+- Merged cell ranges
 - XLSX ZIP and XML package writing
 - Bounded unzip size checks
 

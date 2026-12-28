@@ -9,7 +9,7 @@ The port follows the upstream source file order. Each completed C# file names it
 - Target framework `net11.0`
 - Native AOT and trimming analyzers enabled through `IsAotCompatible`
 - No third-party runtime dependencies
-- Core workbook creation, worksheet management, cell values, row reading, XLSX ZIP/XML writing, and reopening are implemented
+- Core workbook creation, worksheet management, cell values, row and column reading, row and column dimensions, merged cells, XLSX ZIP/XML writing, and reopening are implemented
 - Upstream reference commit `1449cf6548318e30cb4f1ae280ab5bd1332cbc80`
 
 The first milestone intentionally covers the basic workbook path. Advanced Excelize areas such as charts, drawings, styles, formulas, streaming readers, encryption, pivot tables, macros, and the complete XML model remain in the porting queue.

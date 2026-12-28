@@ -18,8 +18,11 @@
 | `cell.go` | `src/Excelze.Net/cell.cs` | Primitive cell values and rows written implemented |
 | `sheet.go` | `src/Excelze.Net/sheet.cs` | Basic worksheet lifecycle implemented |
 | `rows.go` | `src/Excelze.Net/rows.cs` | In-memory row traversal implemented |
+| `col.go` | `src/Excelze.Net/col.cs` | Column values, widths, and visibility implemented |
+| `date.go` | `src/Excelze.Net/date.cs` | Excel 1900 and 1904 date conversions implemented |
+| `merge.go` | `src/Excelze.Net/merge.cs` | Basic merged range read, write, merge, and unmerge implemented |
 | `templates.go`, `xml*.go`, remaining sources | Pending | The upstream files are reference paths only and are not copied into this repository |
 
 ## Verification boundary
 
-The smoke test covers coordinate conversions, workbook creation, two worksheets, primitive cell values, row extraction, saving, reopening, and the presence of core ZIP parts. It does not prove compatibility with the full upstream test suite or with every Excel application. Native AOT publish and external repository creation are separate checks.
+The smoke test covers coordinate conversions, Excel date conversion, workbook creation, two worksheets, primitive cell values, row and column extraction, row and column dimensions, merged ranges, saving, reopening, and the presence of core ZIP parts. It does not prove compatibility with the full upstream test suite or with every Excel application.
