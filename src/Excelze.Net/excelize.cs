@@ -345,6 +345,52 @@ public sealed partial class File : IDisposable
                 worksheet.Cells[coordinate] = cellValue;
             }
         }
+
+        foreach (var mergeCell in document.Descendants(ns + "mergeCell"))
+        {
+            var reference = mergeCell.Attribute("ref")?.Value;
+            if (string.IsNullOrEmpty(reference))
+            {
+                continue;
+            }
+
+            if (TryParseMergeRange(reference, out var range))
+            {
+                worksheet.MergedRanges.Add(range);
+            }
+        }
+    }
+
+    internal static bool TryParseMergeRange(string reference, out MergeRange range)
+    {
+        var parts = reference.Split(':', StringSplitOptions.TrimEntries);
+        if (parts.Length == 1)
+        {
+            parts = [parts[0], parts[0]];
+        }
+
+        if (parts.Length != 2)
+        {
+            range = default;
+            return false;
+        }
+
+        try
+        {
+            var first = Excelize.CellNameToCoordinates(parts[0]);
+            var last = Excelize.CellNameToCoordinates(parts[1]);
+            range = new MergeRange(
+                Math.Min(first.Column, last.Column),
+                Math.Min(first.Row, last.Row),
+                Math.Max(first.Column, last.Column),
+                Math.Max(first.Row, last.Row));
+            return true;
+        }
+        catch (ExcelizeException)
+        {
+            range = default;
+            return false;
+        }
     }
 
     private static int ReadIntAttribute(XElement element, string name, int fallback)
@@ -370,11 +416,18 @@ public sealed partial class File : IDisposable
         internal Dictionary<(int Column, int Row), CellValue> Cells { get; } = [];
         internal Dictionary<int, ColumnValue> Columns { get; } = [];
         internal Dictionary<int, RowValue> Rows { get; } = [];
+        internal List<MergeRange> MergedRanges { get; } = [];
     }
 
     internal readonly record struct CellValue(CellType Type, string Value, string? Formula = null);
     internal readonly record struct ColumnValue(double Width, bool Visible);
     internal readonly record struct RowValue(double Height, bool Visible);
+    internal readonly record struct MergeRange(int StartColumn, int StartRow, int EndColumn, int EndRow)
+    {
+        internal bool Contains(int column, int row) => column >= StartColumn && column <= EndColumn && row >= StartRow && row <= EndRow;
+
+        internal bool Overlaps(MergeRange other) => StartColumn <= other.EndColumn && EndColumn >= other.StartColumn && StartRow <= other.EndRow && EndRow >= other.StartRow;
+    }
 }
 
 /// <summary>Static entry points matching the top-level operations in excelize.</summary>

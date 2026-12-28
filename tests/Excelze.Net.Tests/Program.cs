@@ -50,6 +50,8 @@ internal static class Program
                 workbook.SetColVisible("Sheet2", "C", false);
                 workbook.SetRowHeight("Sheet2", 3, 30);
                 workbook.SetRowVisible("Sheet2", 3, false);
+                workbook.MergeCell("Sheet2", "D4", "E5");
+                workbook.SetCellValue("Sheet2", "D4", "Merged");
                 workbook.SetActiveSheet(1);
                 workbook.SaveAs(path);
             }
@@ -63,15 +65,22 @@ internal static class Program
             Assert.False(reopened.GetColVisible("Sheet2", "C"));
             Assert.Equal(30d, reopened.GetRowHeight("Sheet2", 3));
             Assert.False(reopened.GetRowVisible("Sheet2", 3));
+            Assert.Equal("Merged", reopened.GetCellValue("Sheet2", "E5"));
+            var merges = reopened.GetMergeCells("Sheet2");
+            Assert.Equal(1, merges.Count);
+            Assert.Equal("D4:E5", merges[0].Reference);
+            Assert.Equal("Merged", merges[0].GetCellValue());
             Assert.Equal(1, reopened.GetActiveSheetIndex());
             var rows = reopened.GetRows("Sheet2");
-            Assert.Equal(2, rows.Count);
+            Assert.Equal(4, rows.Count);
             Assert.Equal(["row", "2", "FALSE"], rows[1]);
+            Assert.Equal(["", "", "", "Merged"], rows[3]);
             var columns = reopened.GetCols("Sheet2");
-            Assert.Equal(3, columns.Count);
-            Assert.Equal(["Hello world.", "row"], columns[0]);
-            Assert.Equal(["100", "2"], columns[1]);
-            Assert.Equal(["TRUE", "FALSE"], columns[2]);
+            Assert.Equal(4, columns.Count);
+            Assert.Equal(["Hello world.", "row", "", ""], columns[0]);
+            Assert.Equal(["100", "2", "", ""], columns[1]);
+            Assert.Equal(["TRUE", "FALSE", "", ""], columns[2]);
+            Assert.Equal(["", "", "", "Merged"], columns[3]);
 
             using var buffer = reopened.WriteToBuffer();
             using var archive = new ZipArchive(buffer, ZipArchiveMode.Read, leaveOpen: false);

@@ -16,7 +16,8 @@ public sealed partial class File
         lock (_sync)
         {
             var worksheet = GetWorksheet(sheet);
-            if (!worksheet.Cells.TryGetValue(coordinate, out var value))
+            var valueCoordinate = GetMergedTopLeft(worksheet, coordinate);
+            if (!worksheet.Cells.TryGetValue(valueCoordinate, out var value))
             {
                 return string.Empty;
             }
@@ -28,6 +29,19 @@ public sealed partial class File
                 _ => value.Value
             };
         }
+    }
+
+    private static (int Column, int Row) GetMergedTopLeft(Worksheet worksheet, (int Column, int Row) coordinate)
+    {
+        foreach (var range in worksheet.MergedRanges)
+        {
+            if (range.Contains(coordinate.Column, coordinate.Row))
+            {
+                return (range.StartColumn, range.StartRow);
+            }
+        }
+
+        return coordinate;
     }
 
     /// <summary>Gets the stored cell type.</summary>

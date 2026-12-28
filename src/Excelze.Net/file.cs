@@ -233,6 +233,12 @@ public sealed partial class File
         }
 
         children.Add(new XElement(ns + "sheetData", rows));
+        if (worksheet.MergedRanges.Count > 0)
+        {
+            children.Add(new XElement(ns + "mergeCells", new XAttribute("count", worksheet.MergedRanges.Count.ToString(CultureInfo.InvariantCulture)), worksheet.MergedRanges.Select(range =>
+                new XElement(ns + "mergeCell", new XAttribute("ref", $"{Excelize.CoordinatesToCellName(range.StartColumn, range.StartRow)}:{Excelize.CoordinatesToCellName(range.EndColumn, range.EndRow)}")))));
+        }
+
         var root = new XElement(ns + "worksheet", children);
         return SerializeXml(new XDocument(root));
     }
