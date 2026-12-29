@@ -26,17 +26,31 @@ Advanced Excelize areas remain in the porting queue. They include charts, drawin
 ## Build and test
 
 ```powershell
-dotnet build .\Excelze.Net.slnx -c Release -p:NuGetAudit=false
-dotnet run --project .\tests\Excelze.Net.Tests\Excelze.Net.Tests.csproj -c Release --no-build
+dotnet test .\Excelze.Net.slnx -c Release -p:NuGetAudit=false
 ```
 
-The smoke test covers coordinate conversion, worksheet management, primitive values, row extraction, saving, reopening, and core ZIP parts.
+The MSTest suite covers upstream-derived coordinates, dates, ranges, cell
+types, numeric precision, Unicode limits, sparse worksheet XML and round trips.
+See the [test migration roadmap](docs/roadmap.md) for the remaining cases.
+
+Run the .NET component comparison with
+
+```powershell
+dotnet run --project .\benchmarks\Excelze.Net.Benchmarks\Excelze.Net.Benchmarks.csproj -c Release -- --filter '*WorkbookBenchmarks*'
+```
+
+[GitHub Actions](https://github.com/IoTSharp/excelze.net/actions/workflows/ci.yml)
+runs MSTest on Windows, Linux and macOS, the pinned Go suite, and a Linux
+Native AOT interoperability check. The comparison job reads all ten workbooks
+with both libraries before measuring the [five writers](docs/performance-baseline.md).
+Developing the .NET port locally requires no Go installation.
 
 For a Windows Native AOT publish, set `OS=Windows_NT` in the publish process on hosts where the SDK does not export that variable.
 
 ```powershell
 $env:OS = "Windows_NT"
-dotnet publish .\tests\Excelze.Net.Tests\Excelze.Net.Tests.csproj -c Release -r win-x64 --self-contained true -p:PublishAot=true -p:NuGetAudit=false
+dotnet publish .\tests\Excelze.Net.Interop -c Release -r win-x64 -p:PublishAot=true
+.\tests\Excelze.Net.Interop\bin\Release\net11.0\win-x64\publish\Excelze.Net.Interop.exe
 ```
 
 The resulting test executable is a verification artifact. Generated `bin` and `obj` directories are ignored by Git.

@@ -66,11 +66,10 @@ public sealed partial class File
             var worksheet = GetWorksheet(sheet);
             return worksheet.MergedRanges.Select(range =>
             {
-                var reference = $"{Excelize.CoordinatesToCellName(range.StartColumn, range.StartRow)}:{Excelize.CoordinatesToCellName(range.EndColumn, range.EndRow)}";
                 var value = withoutValues || !worksheet.Cells.TryGetValue((range.StartColumn, range.StartRow), out var cell)
                     ? string.Empty
                     : ResolveCellValue(cell);
-                return new MergeCell(reference, value);
+                return new MergeCell(range.Reference, value);
             }).ToArray();
         }
     }

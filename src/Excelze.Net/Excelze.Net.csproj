@@ -13,6 +13,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Excelze.Net.Tests" />
     <None Include="$(MSBuildProjectDirectory)\..\..\README.NET.md" Pack="true" PackagePath="\" />
     <None Include="$(MSBuildProjectDirectory)\..\..\LICENSE" Pack="true" PackagePath="\" />
   </ItemGroup>

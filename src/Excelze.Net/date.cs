@@ -27,6 +27,10 @@ public static partial class Excelize
         {
             date = Excel1904Epoch.AddDays(wholeDays);
         }
+        else if (wholeDays == 0)
+        {
+            date = Excel1900Epoch;
+        }
         else if (wholeDays < 60)
         {
             date = ExcelMinimum1900.AddDays(wholeDays);
@@ -40,12 +44,16 @@ public static partial class Excelize
         }
         else
         {
-            date = ExcelMinimum1900.AddDays(wholeDays - 1);
+            date = Excel1900Epoch.AddDays(wholeDays);
         }
 
         if (fraction != 0)
         {
-            date = date.AddTicks((long)Math.Round(fraction * TimeSpan.TicksPerDay, MidpointRounding.AwayFromZero));
+            // The upstream conversion keeps whole seconds from the fractional
+            // day. Working in decimal avoids moving a value across a second
+            // boundary because of binary floating-point noise.
+            var fractionSeconds = (long)Math.Round((decimal)fraction * 86_400m, MidpointRounding.AwayFromZero);
+            date = date.AddSeconds(fractionSeconds);
         }
 
         return date;

@@ -7,11 +7,25 @@ namespace Excelze.Net;
 
 public sealed partial class File
 {
+    internal static bool CheckCellInRangeRef(string cell, ReadOnlySpan<char> range)
+    {
+        var point = Excelize.CellNameToCoordinates(cell);
+        int separator = range.IndexOf(':');
+        if (separator < 0 || range[(separator + 1)..].Contains(':'))
+        {
+            return false;
+        }
+
+        var start = Excelize.CellNameToCoordinates(range[..separator]);
+        var end = Excelize.CellNameToCoordinates(range[(separator + 1)..]);
+        return new MergeRange(start.Column, start.Row, end.Column, end.Row).Contains(point.Column, point.Row);
+    }
+
     /// <summary>Gets the stored value of a cell as text.</summary>
     public string GetCellValue(string sheet, string cell, params Options[] options)
     {
         ObjectDisposedException.ThrowIf(_closed, this);
-        _ = GetOptions(options);
+        var readOptions = options.Length == 0 ? _options : NormalizeOptions(options[0]);
         var coordinate = Excelize.CellNameToCoordinates(cell);
         lock (_sync)
         {
@@ -22,12 +36,7 @@ public sealed partial class File
                 return string.Empty;
             }
 
-            return value.Type switch
-            {
-                CellType.SharedString when int.TryParse(value.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var index) && index >= 0 && index < _sharedStrings.Count => _sharedStrings[index],
-                CellType.Bool => value.Value == "1" ? "TRUE" : "FALSE",
-                _ => value.Value
-            };
+            return ResolveCellValue(value, readOptions.RawCellValue);
         }
     }
 
@@ -51,7 +60,8 @@ public sealed partial class File
         var coordinate = Excelize.CellNameToCoordinates(cell);
         lock (_sync)
         {
-            return GetWorksheet(sheet).Cells.TryGetValue(coordinate, out var value) ? value.Type : CellType.Unset;
+            var worksheet = GetWorksheet(sheet);
+            return worksheet.Cells.TryGetValue(GetMergedTopLeft(worksheet, coordinate), out var value) ? value.Type : CellType.Unset;
         }
     }
 
@@ -80,8 +90,27 @@ public sealed partial class File
     /// <summary>Sets an integer cell value.</summary>
     public void SetCellInt(string sheet, string cell, long value) => SetCellValue(sheet, cell, value);
 
+    /// <summary>Sets an unsigned integer without converting it to a floating-point number.</summary>
+    public void SetCellUint(string sheet, string cell, ulong value) => SetCellValue(sheet, cell, value);
+
     /// <summary>Sets a floating-point cell value.</summary>
     public void SetCellFloat(string sheet, string cell, double value) => SetCellValue(sheet, cell, value);
+
+    /// <summary>Writes a 32- or 64-bit number with the requested decimal places, or -1 for automatic precision.</summary>
+    public void SetCellFloat(string sheet, string cell, double value, int precision, int bitSize)
+    {
+        ObjectDisposedException.ThrowIf(_closed, this);
+        if (bitSize is not (32 or 64) || precision is < -1 or > Constants.TotalCellChars)
+        {
+            throw Errors.InvalidParameter();
+        }
+
+        var coordinate = Excelize.CellNameToCoordinates(cell);
+        lock (_sync)
+        {
+            GetWorksheet(sheet).Cells[coordinate] = ConvertFloat(value, precision, bitSize);
+        }
+    }
 
     /// <summary>Sets a blank or default text cell value.</summary>
     public void SetCellDefault(string sheet, string cell, object? value) => SetCellValue(sheet, cell, value);
@@ -111,11 +140,7 @@ public sealed partial class File
 
         if (value is string text)
         {
-            if (text.Length > Constants.TotalCellChars)
-            {
-                text = text[..Constants.TotalCellChars];
-            }
-
+            text = Excelize.TruncateUtf16Units(text, Constants.TotalCellChars);
             return new CellValue(CellType.SharedString, AddSharedString(text).ToString(CultureInfo.InvariantCulture));
         }
 
@@ -126,8 +151,17 @@ public sealed partial class File
 
         if (value is byte[] bytes)
         {
-            var textValue = System.Text.Encoding.UTF8.GetString(bytes);
-            return new CellValue(CellType.SharedString, AddSharedString(textValue).ToString(CultureInfo.InvariantCulture));
+            return ConvertValue(System.Text.Encoding.UTF8.GetString(bytes));
+        }
+
+        if (value is float single)
+        {
+            return ConvertFloat(single, -1, 32);
+        }
+
+        if (value is double number)
+        {
+            return ConvertFloat(number, -1, 64);
         }
 
         if (value is bool boolean)
@@ -157,5 +191,59 @@ public sealed partial class File
 
         var fallback = Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
         return new CellValue(CellType.SharedString, AddSharedString(fallback).ToString(CultureInfo.InvariantCulture));
+    }
+
+    private CellValue ConvertFloat(double value, int precision, int bitSize)
+    {
+        if (bitSize == 32)
+        {
+            value = (float)value;
+        }
+
+        if (!double.IsFinite(value))
+        {
+            return ConvertValue(double.IsNaN(value) ? "NaN" : value < 0 ? "-Inf" : "+Inf");
+        }
+
+        var culture = CultureInfo.InvariantCulture;
+        if (precision >= 0)
+        {
+            return new CellValue(CellType.Number, value.ToString("F" + precision.ToString(culture), culture));
+        }
+
+        // Go's 'f', -1 uses the shortest round-tripping digits without an exponent.
+        string text = bitSize == 32 ? ((float)value).ToString("R", culture) : value.ToString("R", culture);
+        int exponent = text.IndexOf('E');
+        if (exponent >= 0)
+        {
+            var sign = text[0] == '-' ? "-" : "";
+            var digits = text[sign.Length..exponent].Replace(".", "");
+            int point = 1 + int.Parse(text.AsSpan(exponent + 1), culture);
+            text = sign + (point <= 0 ? "0." + new string('0', -point) + digits :
+                point >= digits.Length ? digits.PadRight(point, '0') : digits.Insert(point, "."));
+        }
+
+        // Excelize truncates (rather than rounds) beyond 15 significant digits.
+        if (text.Length > 15 && Math.Abs(value) != double.MaxValue)
+        {
+            int significant = 0;
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (!char.IsAsciiDigit(text[i]) || (significant == 0 && text[i] == '0'))
+                {
+                    continue;
+                }
+
+                if (++significant > 15)
+                {
+                    int point = text.IndexOf('.');
+                    text = point >= 0 && i > point ? text[..i].TrimEnd('.') :
+                        text[..i].PadRight(point < 0 ? text.Length : point, '0');
+                    break;
+                }
+            }
+        }
+
+        return new CellValue(CellType.Number, text);
     }
 }

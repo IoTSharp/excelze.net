@@ -1,0 +1,140 @@
+name: Excelze.Net CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  UPSTREAM_SHA: 1449cf6548318e30cb4f1ae280ab5bd1332cbc80
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+jobs:
+  managed:
+    name: MSTest (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - run: dotnet build Excelze.Net.slnx -c Release
+      - run: dotnet test Excelze.Net.slnx -c Release --no-build --logger trx --results-directory reports
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: mstest-${{ matrix.os }}
+          path: reports/*.trx
+          if-no-files-found: error
+
+  upstream:
+    name: Pinned Excelize test suite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: qax-os/excelize
+          ref: ${{ env.UPSTREAM_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Check the original module and run its tests
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$UPSTREAM_SHA"
+          go version
+          go mod download
+          go mod verify
+          go vet ./...
+          go test -count=1 -timeout=40m -v ./... | tee "$RUNNER_TEMP/upstream-tests.log"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: upstream-tests
+          path: ${{ runner.temp }}/upstream-tests.log
+
+  comparison:
+    name: Native AOT, XLSX interop and benchmarks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: bash
+    env:
+      WORKLOAD_DIR: ${{ github.workspace }}/reports/workbooks
+      BENCHMARKS: benchmarks/Excelze.Net.Benchmarks
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v6
+        with:
+          repository: qax-os/excelize
+          ref: ${{ env.UPSTREAM_SHA }}
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: upstream/go.mod
+          cache-dependency-path: upstream/go.sum
+      - name: Verify source identity and record the environment
+        run: |
+          test "$(git -C upstream rev-parse HEAD)" = "$UPSTREAM_SHA"
+          test -z "$(gofmt -l benchmarks/go/workbook_test.go)"
+          mkdir -p reports
+          {
+            git rev-parse HEAD
+            git -C upstream rev-parse HEAD
+            go version
+            dotnet --info
+            lscpu
+          } | tee reports/environment.txt
+          dotnet build "$BENCHMARKS" -c Release
+          dotnet list "$BENCHMARKS" package --no-restore | tee reports/packages.txt
+      - name: Publish and execute the native probe
+        run: |
+          dotnet publish tests/Excelze.Net.Interop -c Release -r linux-x64 -p:PublishAot=true -o "$RUNNER_TEMP/native"
+          "$RUNNER_TEMP/native/Excelze.Net.Interop"
+      - name: Export all four .NET implementations outside the timer
+        run: dotnet run --project "$BENCHMARKS" -c Release --no-build -- --export-workbooks "$WORKLOAD_DIR"
+      - name: Write with Go and read all ten workbooks with upstream Excelize
+        working-directory: upstream
+        run: |
+          go mod download
+          go mod verify
+          go test -v -count=1 -timeout=5m -run '^TestWorkbookInterop$' ../benchmarks/go/workbook_test.go | tee ../reports/interop-go.log
+      - name: Read all ten workbooks and the upstream fixture with Native AOT
+        run: |
+          "$RUNNER_TEMP/native/Excelze.Net.Interop" "$WORKLOAD_DIR" upstream/test | tee reports/interop-native.log
+      - name: Measure Go operations without process startup
+        working-directory: upstream
+        run: |
+          go test -run '^$' -bench '^BenchmarkWorkbook$' -benchmem -benchtime=25x -count=3 -timeout=10m ../benchmarks/go/workbook_test.go | tee ../reports/go.txt
+      - name: Measure .NET operations on the same runner
+        run: |
+          dotnet run --project "$BENCHMARKS" -c Release --no-build -- --filter '*' --exporters json --artifacts reports/bdn
+          node benchmarks/summary.mjs reports | tee reports/comparison.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: workbook-comparison
+          path: reports/
+          if-no-files-found: error
+          retention-days: 14

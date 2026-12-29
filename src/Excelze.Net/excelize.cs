@@ -102,7 +102,7 @@ public sealed partial class File : IDisposable
 
     internal Worksheet GetWorksheet(string sheet)
     {
-        ArgumentException.ThrowIfNullOrEmpty(sheet);
+        ValidateSheetName(sheet);
         var worksheet = _worksheets.FirstOrDefault(item => string.Equals(item.Name, sheet, StringComparison.OrdinalIgnoreCase));
         return worksheet ?? throw new ErrSheetNotExist(sheet);
     }
@@ -173,8 +173,8 @@ public sealed partial class File : IDisposable
             throw Errors.UnsupportedWorkbookFileFormat();
         }
 
-        ReadSharedStrings();
-        ReadWorkbook(workbookBytes);
+        var stringIndexes = ReadSharedStrings();
+        ReadWorkbook(workbookBytes, stringIndexes);
     }
 
     private static byte[] ReadEntry(ZipArchiveEntry entry, long limit)
@@ -198,11 +198,12 @@ public sealed partial class File : IDisposable
         return output.ToArray();
     }
 
-    private void ReadSharedStrings()
+    private List<int> ReadSharedStrings()
     {
+        var indexes = new List<int>();
         if (!_packageParts.TryGetValue(Constants.SharedStringsPath, out var bytes))
         {
-            return;
+            return indexes;
         }
 
         var document = XDocument.Load(new MemoryStream(bytes));
@@ -210,11 +211,14 @@ public sealed partial class File : IDisposable
         foreach (var item in document.Root?.Elements(ns + "si") ?? [])
         {
             var value = string.Concat(item.Descendants(ns + "t").Select(text => text.Value));
-            AddSharedString(value);
+            // External writers may store identical strings at distinct XML indexes.
+            indexes.Add(AddSharedString(value));
         }
+
+        return indexes;
     }
 
-    private void ReadWorkbook(byte[] bytes)
+    private void ReadWorkbook(byte[] bytes, List<int> stringIndexes)
     {
         var document = XDocument.Load(new MemoryStream(bytes));
         var ns = XNamespace.Get(Constants.SpreadsheetNamespace);
@@ -239,7 +243,7 @@ public sealed partial class File : IDisposable
             var worksheet = new Worksheet(name, sheetId == 0 ? _worksheets.Count + 1 : sheetId);
             if (_packageParts.TryGetValue(path, out var sheetBytes))
             {
-                ReadWorksheet(worksheet, sheetBytes);
+                ReadWorksheet(worksheet, sheetBytes, stringIndexes);
             }
 
             _worksheets.Add(worksheet);
@@ -286,7 +290,7 @@ public sealed partial class File : IDisposable
         return Excelize.NormalizeZipPath($"xl/{target}");
     }
 
-    private void ReadWorksheet(Worksheet worksheet, byte[] bytes)
+    private void ReadWorksheet(Worksheet worksheet, byte[] bytes, List<int> stringIndexes)
     {
         var document = XDocument.Load(new MemoryStream(bytes));
         var ns = XNamespace.Get(Constants.SpreadsheetNamespace);
@@ -302,41 +306,46 @@ public sealed partial class File : IDisposable
             }
         }
 
+        int previousRow = 0;
         foreach (var row in document.Descendants(ns + "row"))
         {
-            var rowNumber = ReadIntAttribute(row, "r", 0);
-            if (rowNumber < Constants.MinColumns || rowNumber > Constants.TotalRows)
-            {
-                continue;
-            }
+            var rowNumber = ReadIntAttribute(row, "r", previousRow + 1);
+            bool validRow = rowNumber is >= 1 and <= Constants.TotalRows;
+            previousRow = validRow ? rowNumber : 0;
 
             var hasHeight = row.Attribute("ht") is not null;
             var height = ReadDoubleAttribute(row, "ht", Constants.DefaultRowHeight);
             var visible = !string.Equals(row.Attribute("hidden")?.Value, "1", StringComparison.Ordinal);
-            if (hasHeight || !visible)
+            if (validRow && (hasHeight || !visible))
             {
                 worksheet.Rows[rowNumber] = new RowValue(height, visible);
             }
-        }
-
-        foreach (var row in document.Descendants(ns + "row"))
-        {
+            int previousColumn = 0;
             foreach (var cell in row.Elements(ns + "c"))
             {
                 var reference = cell.Attribute("r")?.Value;
-                if (string.IsNullOrEmpty(reference))
+                (int Column, int Row) coordinate;
+                if (!string.IsNullOrEmpty(reference))
+                {
+                    coordinate = Excelize.CellNameToCoordinates(reference);
+                }
+                else if (validRow && previousColumn < Constants.MaxColumns)
+                {
+                    coordinate = (previousColumn + 1, rowNumber);
+                }
+                else
                 {
                     continue;
                 }
 
-                var coordinate = Excelize.CellNameToCoordinates(reference);
+                previousColumn = coordinate.Column;
                 var type = cell.Attribute("t")?.Value ?? string.Empty;
                 var value = cell.Element(ns + "v")?.Value ?? string.Empty;
                 var formula = cell.Element(ns + "f")?.Value;
                 var cellValue = type switch
                 {
-                    "s" when int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var index) && index >= 0 && index < _sharedStrings.Count
-                        => new CellValue(CellType.SharedString, index.ToString(CultureInfo.InvariantCulture), formula),
+                    "s" when int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var index) && index >= 0 && index < stringIndexes.Count
+                        => new CellValue(CellType.SharedString, stringIndexes[index].ToString(CultureInfo.InvariantCulture), formula),
                     "b" => new CellValue(CellType.Bool, value == "1" ? "1" : "0", formula),
                     "inlineStr" => new CellValue(CellType.InlineString, string.Concat(cell.Descendants(ns + "t").Select(text => text.Value)), formula),
                     "str" => new CellValue(CellType.Formula, value, formula),
@@ -363,27 +372,15 @@ public sealed partial class File : IDisposable
 
     internal static bool TryParseMergeRange(string reference, out MergeRange range)
     {
-        var parts = reference.Split(':', StringSplitOptions.TrimEntries);
-        if (parts.Length == 1)
-        {
-            parts = [parts[0], parts[0]];
-        }
-
-        if (parts.Length != 2)
-        {
-            range = default;
-            return false;
-        }
-
+        var span = reference.AsSpan().Trim();
+        var separator = span.IndexOf(':');
         try
         {
-            var first = Excelize.CellNameToCoordinates(parts[0]);
-            var last = Excelize.CellNameToCoordinates(parts[1]);
-            range = new MergeRange(
-                Math.Min(first.Column, last.Column),
-                Math.Min(first.Row, last.Row),
-                Math.Max(first.Column, last.Column),
-                Math.Max(first.Row, last.Row));
+            var first = Excelize.CellNameToCoordinates(separator < 0 ? span : span[..separator].TrimEnd());
+            var last = separator < 0 ? first : Excelize.CellNameToCoordinates(span[(separator + 1)..].TrimStart());
+            Span<int> coordinates = [first.Column, first.Row, last.Column, last.Row];
+            Excelize.SortCoordinates(coordinates);
+            range = new MergeRange(coordinates[0], coordinates[1], coordinates[2], coordinates[3]);
             return true;
         }
         catch (ExcelizeException)
@@ -424,6 +421,8 @@ public sealed partial class File : IDisposable
     internal readonly record struct RowValue(double Height, bool Visible);
     internal readonly record struct MergeRange(int StartColumn, int StartRow, int EndColumn, int EndRow)
     {
+        internal string Reference => Excelize.CoordinatesToRangeRef([StartColumn, StartRow, EndColumn, EndRow]);
+
         internal bool Contains(int column, int row) => column >= StartColumn && column <= EndColumn && row >= StartRow && row <= EndRow;
 
         internal bool Overlaps(MergeRange other) => StartColumn <= other.EndColumn && EndColumn >= other.StartColumn && StartRow <= other.EndRow && EndRow >= other.StartRow;

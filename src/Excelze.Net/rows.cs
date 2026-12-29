@@ -89,12 +89,14 @@ public sealed partial class File
         }
     }
 
-    internal string ResolveCellValue(CellValue value)
+    internal string ResolveCellValue(CellValue value, bool raw = false)
     {
         return value.Type switch
         {
             CellType.SharedString when int.TryParse(value.Value, out var index) && index >= 0 && index < _sharedStrings.Count => _sharedStrings[index],
-            CellType.Bool => value.Value == "1" ? "TRUE" : "FALSE",
+            CellType.Bool when !raw => value.Value == "1" ? "TRUE" : "FALSE",
+            CellType.Number when !raw && value.Value.Contains('.') && !value.Value.AsSpan().ContainsAny('e', 'E')
+                => value.Value.TrimEnd('0').TrimEnd('.'),
             _ => value.Value
         };
     }

@@ -1,4 +1,6 @@
 <Solution>
   <Project Path="src/Excelze.Net/Excelze.Net.csproj" />
   <Project Path="tests/Excelze.Net.Tests/Excelze.Net.Tests.csproj" />
+  <Project Path="tests/Excelze.Net.Interop/Excelze.Net.Interop.csproj" />
+  <Project Path="benchmarks/Excelze.Net.Benchmarks/Excelze.Net.Benchmarks.csproj" />
 </Solution>

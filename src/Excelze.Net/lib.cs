@@ -32,9 +32,19 @@ public static partial class Excelize
     public static int ColumnNameToNumber(string column)
     {
         ArgumentException.ThrowIfNullOrEmpty(column);
+        return ColumnNameToNumber(column.AsSpan());
+    }
+
+    /// <summary>Converts an Excel column name span to a column number without creating a substring.</summary>
+    public static int ColumnNameToNumber(ReadOnlySpan<char> column)
+    {
+        if (column.IsEmpty)
+        {
+            throw Errors.InvalidParameter();
+        }
 
         var value = 0;
-        foreach (var character in column.AsSpan())
+        foreach (var character in column)
         {
             if (character == '$')
             {
@@ -101,13 +111,53 @@ public static partial class Excelize
     /// <summary>Converts an alphanumeric cell name to one-based column and row coordinates.</summary>
     public static (int Column, int Row) CellNameToCoordinates(string cell)
     {
-        var (columnName, row) = SplitCellName(cell);
+        ArgumentException.ThrowIfNullOrEmpty(cell);
+        return CellNameToCoordinates(cell.AsSpan());
+    }
+
+    /// <summary>Converts a cell name span without allocating the column substring.</summary>
+    public static (int Column, int Row) CellNameToCoordinates(ReadOnlySpan<char> cell)
+    {
+        if (cell.IsEmpty)
+        {
+            throw Errors.InvalidCellName(string.Empty);
+        }
+
+        var firstDigit = -1;
+        for (var index = 0; index < cell.Length; index++)
+        {
+            var character = cell[index];
+            if (character is >= '0' and <= '9')
+            {
+                firstDigit = index;
+                break;
+            }
+
+            if (character != '$' && (character is < 'A' or > 'Z') && (character is < 'a' or > 'z'))
+            {
+                throw Errors.InvalidCellName(cell.ToString());
+            }
+        }
+
+        if (firstDigit <= 0 || firstDigit == cell.Length)
+        {
+            throw Errors.InvalidCellName(cell.ToString());
+        }
+
+        var rowText = cell[firstDigit..];
+        if (!int.TryParse(rowText, NumberStyles.None, CultureInfo.InvariantCulture, out var row) || row < 1)
+        {
+            throw Errors.InvalidCellName(cell.ToString());
+        }
+
+        var column = cell[..firstDigit];
+        var columnNumber = ColumnNameToNumber(column);
         if (row > Constants.TotalRows)
         {
             throw Errors.MaxRows();
         }
 
-        return (ColumnNameToNumber(columnName), row);
+        return (columnNumber, row);
     }
 
     /// <summary>Converts one-based coordinates to an Excel cell name.</summary>
@@ -123,8 +173,51 @@ public static partial class Excelize
             throw Errors.MaxRows();
         }
 
-        var name = $"{ColumnNumberToName(column)}{row.ToString(CultureInfo.InvariantCulture)}";
-        return absolute ? $"${name[..^row.ToString(CultureInfo.InvariantCulture).Length]}${row.ToString(CultureInfo.InvariantCulture)}" : name;
+        var name = ColumnNumberToName(column);
+        var digits = row.ToString(CultureInfo.InvariantCulture);
+        return absolute ? $"${name}${digits}" : name + digits;
+    }
+
+    /// <summary>Joins a column name and one-based row number into an Excel cell name.</summary>
+    public static string JoinCellName(string column, int row)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(column);
+        if (row < Constants.MinColumns || row > Constants.TotalRows)
+        {
+            throw Errors.InvalidCellReference(1, row);
+        }
+
+        var columnNumber = ColumnNameToNumber(column.AsSpan());
+        return CoordinatesToCellName(columnNumber, row);
+    }
+
+    internal static string CoordinatesToRangeRef(ReadOnlySpan<int> coordinates, bool absolute = false)
+    {
+        if (coordinates.Length != 4)
+        {
+            throw Errors.Coordinates();
+        }
+
+        return CoordinatesToCellName(coordinates[0], coordinates[1], absolute) + ":" +
+            CoordinatesToCellName(coordinates[2], coordinates[3], absolute);
+    }
+
+    internal static void SortCoordinates(Span<int> coordinates)
+    {
+        if (coordinates.Length != 4)
+        {
+            throw Errors.Coordinates();
+        }
+
+        if (coordinates[2] < coordinates[0])
+        {
+            (coordinates[0], coordinates[2]) = (coordinates[2], coordinates[0]);
+        }
+
+        if (coordinates[3] < coordinates[1])
+        {
+            (coordinates[1], coordinates[3]) = (coordinates[3], coordinates[1]);
+        }
     }
 
     internal static string NormalizeZipPath(string path)
@@ -133,4 +226,19 @@ public static partial class Excelize
     }
 
     internal static int CountUtf16String(string value) => value.Length;
+
+    internal static string TruncateUtf16Units(string value, int max)
+    {
+        if (value.Length <= max)
+        {
+            return value;
+        }
+
+        if (max > 0 && char.IsSurrogatePair(value, max - 1))
+        {
+            max--;
+        }
+
+        return value[..max];
+    }
 }

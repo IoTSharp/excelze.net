@@ -194,7 +194,8 @@ public sealed partial class File
     private byte[] CreateWorksheet(Worksheet worksheet)
     {
         var ns = XNamespace.Get(Constants.SpreadsheetNamespace);
-        var rowNumbers = worksheet.Cells.Keys.Select(item => item.Row)
+        var cellsByRow = worksheet.Cells.ToLookup(item => item.Key.Row);
+        var rowNumbers = cellsByRow.Select(group => group.Key)
             .Concat(worksheet.Rows.Keys)
             .Distinct()
             .OrderBy(row => row);
@@ -215,7 +216,7 @@ public sealed partial class File
                 }
             }
 
-            row.Add(worksheet.Cells.Where(item => item.Key.Row == rowNumber)
+            row.Add(cellsByRow[rowNumber]
                 .OrderBy(item => item.Key.Column)
                 .Select(item => CreateCell(ns, item.Key, item.Value)));
             return row;
@@ -236,7 +237,7 @@ public sealed partial class File
         if (worksheet.MergedRanges.Count > 0)
         {
             children.Add(new XElement(ns + "mergeCells", new XAttribute("count", worksheet.MergedRanges.Count.ToString(CultureInfo.InvariantCulture)), worksheet.MergedRanges.Select(range =>
-                new XElement(ns + "mergeCell", new XAttribute("ref", $"{Excelize.CoordinatesToCellName(range.StartColumn, range.StartRow)}:{Excelize.CoordinatesToCellName(range.EndColumn, range.EndRow)}")))));
+                new XElement(ns + "mergeCell", new XAttribute("ref", range.Reference)))));
         }
 
         var root = new XElement(ns + "worksheet", children);

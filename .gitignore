@@ -4,6 +4,7 @@
 !global.json
 **/bin/
 **/obj/
+BenchmarkDotNet.Artifacts/
 .vs/
 *.out
 *.test
