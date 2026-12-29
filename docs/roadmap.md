@@ -1,5 +1,7 @@
 # Excelze.Net test migration roadmap
 
+<!-- 中文说明：本路线图记录上游测试迁移的已验证范围和下一批可检查交付物。 -->
+
 The reference is [qax-os/excelize at 1449cf6](https://github.com/qax-os/excelize/tree/1449cf6548318e30cb4f1ae280ab5bd1332cbc80).
 Follow the source mapping in [porting status](porting-status.md). For each
 upstream test, preserve the function name, input table, expected output and
@@ -11,7 +13,7 @@ cases explicitly. A parameterized MSTest count differs from a Go function count.
 
 | Upstream cases | .NET evidence | Remaining work |
 | --- | --- | --- |
-| `lib_test.go` column, cell and coordinate conversions, `TestCoordinatesToRangeRef`, `TestSortCoordinates`, `TestTruncateUTF16Units` | [LibTests](../tests/Excelze.Net.Tests/LibTests.cs) includes all 11 UTF-16 boundary examples | Resume at `TestInStrSlice`, XML attribute defaults, boolean marshal/unmarshal, extensions, namespaces, escaped strings, ZIP limits and fractions. Tighten broad exception checks. |
+| `lib_test.go` column, cell and coordinate conversions, `TestCoordinatesToRangeRef`, `TestSortCoordinates`, `TestTruncateUTF16Units`, `TestInStrSlice`, XML attribute defaults, boolean marshal/unmarshal, extensions, namespaces, escaped strings, ZIP limits and fractions | [LibTests](../tests/Excelze.Net.Tests/LibTests.cs) and [LibContinuationTests](../tests/Excelze.Net.Tests/LibContinuationTests.cs) cover the mapped cases, including all 11 UTF-16 boundary examples | Tighten broad exception checks, then continue with worksheet and row/column lifecycle cases. |
 | `date_test.go` `TestTimeToExcelTime`, `TestTimeFromExcelTime`, 1904 system and `TestExcelDateToTime` | [DateTests](../tests/Excelze.Net.Tests/DateTests.cs) | Reconcile remaining tables, invalid dates, fractional precision and formatting in cells. |
 | `cell_test.go` `TestCheckCellInRangeRef`, `TestSetCellFloat`, `TestSetCellUint`, `TestSetCellBool`, `TestGetCellType` | [CellTests](../tests/Excelze.Net.Tests/CellTests.cs) | Add concurrent operations from `TestConcurrency` as styles, images and iterators land. |
 | `TestSetCellValuesMultiByte` and `TestSetCellValue` (partial) | In-memory rows, UTF-8, non-finite numbers, seven precision cases and shared-string indexes | Stream writer branch, row/column style inheritance, malformed character sets, date and duration formats. |

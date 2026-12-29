@@ -31,7 +31,11 @@ public static partial class Excelize
     /// <summary>Converts an Excel column name to a column number.</summary>
     public static int ColumnNameToNumber(string column)
     {
-        ArgumentException.ThrowIfNullOrEmpty(column);
+        // 中文说明：空列名属于 Excelize 参数错误，统一抛出项目异常而非系统参数异常。
+        if (string.IsNullOrEmpty(column))
+        {
+            throw Errors.InvalidParameter();
+        }
         return ColumnNameToNumber(column.AsSpan());
     }
 
@@ -74,7 +78,11 @@ public static partial class Excelize
     /// <summary>Splits a cell reference into its column name and row number.</summary>
     public static (string Column, int Row) SplitCellName(string cell)
     {
-        ArgumentException.ThrowIfNullOrEmpty(cell);
+        // 中文说明：空单元格名称不能进入字符扫描，直接返回项目定义的单元格错误。
+        if (string.IsNullOrEmpty(cell))
+        {
+            throw Errors.InvalidCellName(cell ?? string.Empty);
+        }
 
         var firstDigit = -1;
         for (var index = 0; index < cell.Length; index++)
@@ -111,7 +119,11 @@ public static partial class Excelize
     /// <summary>Converts an alphanumeric cell name to one-based column and row coordinates.</summary>
     public static (int Column, int Row) CellNameToCoordinates(string cell)
     {
-        ArgumentException.ThrowIfNullOrEmpty(cell);
+        // 中文说明：空引用先在字符串入口拦截，保持字符串和 Span 入口的异常模型一致。
+        if (string.IsNullOrEmpty(cell))
+        {
+            throw Errors.InvalidCellName(cell ?? string.Empty);
+        }
         return CellNameToCoordinates(cell.AsSpan());
     }
 
@@ -181,7 +193,11 @@ public static partial class Excelize
     /// <summary>Joins a column name and one-based row number into an Excel cell name.</summary>
     public static string JoinCellName(string column, int row)
     {
-        ArgumentException.ThrowIfNullOrEmpty(column);
+        // 中文说明：空列名在组合坐标前拒绝，避免依赖 .NET 参数异常类型。
+        if (string.IsNullOrEmpty(column))
+        {
+            throw Errors.InvalidParameter();
+        }
         if (row < Constants.MinColumns || row > Constants.TotalRows)
         {
             throw Errors.InvalidCellReference(1, row);

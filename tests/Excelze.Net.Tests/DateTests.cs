@@ -1,3 +1,4 @@
+// 中文说明：验证 Excel 1900、1904 日期系统和日期边界转换。
 // Port of the date conversion cases from upstream excelize/date_test.go at
 // commit 1449cf6548318e30cb4f1ae280ab5bd1332cbc80.
 
@@ -94,6 +95,6 @@ public sealed class DateTests
             Assert.AreEqual(item.UtcValue, Excelize.ExcelDateToTime(item.ExcelValue, false), $"Excel date {item.ExcelValue}");
         }
 
-        Assert.Throws<Exception>(() => Excelize.ExcelDateToTime(-1, false));
+        Assert.Throws<ExcelizeException>(() => Excelize.ExcelDateToTime(-1, false));
     }
 }

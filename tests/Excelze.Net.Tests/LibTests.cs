@@ -1,3 +1,4 @@
+// 中文说明：验证上游 lib.go 的坐标、单元格引用和 UTF-16 边界行为。
 // Port of the first coordinate and cell-reference cases from upstream
 // excelize/lib_test.go at commit 1449cf6548318e30cb4f1ae280ab5bd1332cbc80.
 
@@ -66,10 +67,10 @@ public sealed class LibTests
     {
         foreach (var column in InvalidColumns)
         {
-            Assert.Throws<Exception>(() => Excelize.ColumnNameToNumber(column.Name), $"Column {column.Name}");
+            Assert.Throws<ExcelizeException>(() => Excelize.ColumnNameToNumber(column.Name), $"Column {column.Name}");
         }
 
-        var exception = Assert.Throws<Exception>(() => Excelize.ColumnNameToNumber("XFE"));
+        var exception = Assert.Throws<ExcelizeException>(() => Excelize.ColumnNameToNumber("XFE"));
         StringAssert.Contains(exception.Message, "column number");
     }
 
@@ -88,7 +89,7 @@ public sealed class LibTests
     {
         foreach (var number in new[] { -1, 0, 16_385 })
         {
-            Assert.Throws<Exception>(() => Excelize.ColumnNumberToName(number));
+            Assert.Throws<ExcelizeException>(() => Excelize.ColumnNumberToName(number));
         }
     }
 
@@ -110,7 +111,7 @@ public sealed class LibTests
     {
         foreach (var cell in InvalidCells)
         {
-            Assert.Throws<Exception>(() => Excelize.SplitCellName(cell), $"Cell {cell}");
+            Assert.Throws<ExcelizeException>(() => Excelize.SplitCellName(cell), $"Cell {cell}");
         }
     }
 
@@ -132,10 +133,10 @@ public sealed class LibTests
     {
         foreach (var cell in InvalidCells)
         {
-            Assert.Throws<Exception>(() => Excelize.CellNameToCoordinates(cell), $"Cell {cell}");
+            Assert.Throws<ExcelizeException>(() => Excelize.CellNameToCoordinates(cell), $"Cell {cell}");
         }
 
-        var exception = Assert.Throws<Exception>(() => Excelize.CellNameToCoordinates("A1048577"));
+        var exception = Assert.Throws<ExcelizeException>(() => Excelize.CellNameToCoordinates("A1048577"));
         StringAssert.Contains(exception.Message, "row number exceeds maximum limit");
     }
 
@@ -155,11 +156,11 @@ public sealed class LibTests
     {
         foreach (var column in InvalidColumns)
         {
-            Assert.Throws<Exception>(() => Excelize.JoinCellName(column.Name, 1));
+            Assert.Throws<ExcelizeException>(() => Excelize.JoinCellName(column.Name, 1));
             foreach (var row in InvalidIndexes)
             {
-                Assert.Throws<Exception>(() => Excelize.JoinCellName("A", row));
-                Assert.Throws<Exception>(() => Excelize.JoinCellName(column.Name, row));
+                Assert.Throws<ExcelizeException>(() => Excelize.JoinCellName("A", row));
+                Assert.Throws<ExcelizeException>(() => Excelize.JoinCellName(column.Name, row));
             }
         }
     }
@@ -183,11 +184,11 @@ public sealed class LibTests
     {
         foreach (var column in InvalidIndexes)
         {
-            Assert.Throws<Exception>(() => Excelize.CoordinatesToCellName(column, 1));
+            Assert.Throws<ExcelizeException>(() => Excelize.CoordinatesToCellName(column, 1));
             foreach (var row in InvalidIndexes)
             {
-                Assert.Throws<Exception>(() => Excelize.CoordinatesToCellName(1, row));
-                Assert.Throws<Exception>(() => Excelize.CoordinatesToCellName(column, row));
+                Assert.Throws<ExcelizeException>(() => Excelize.CoordinatesToCellName(1, row));
+                Assert.Throws<ExcelizeException>(() => Excelize.CoordinatesToCellName(column, row));
             }
         }
     }

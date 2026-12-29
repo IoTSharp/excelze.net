@@ -1,5 +1,7 @@
 # Excelze.Net porting status
 
+<!-- 中文说明：本文件记录上游源文件到 .NET 实现和测试证据的对应关系。 -->
+
 ## Source baseline
 
 - Upstream repository `https://github.com/qax-os/excelize`
@@ -11,7 +13,7 @@
 
 | Upstream Go source | C# port | Status |
 | --- | --- | --- |
-| `lib.go` | `src/Excelze.Net/lib.cs`, `Constants.cs` | Core coordinate and reference helpers implemented |
+| `lib.go` | `src/Excelze.Net/lib.cs`, `lib-continuation.cs`, `Constants.cs` | Core coordinate, reference, XML helper, escaped-string, fraction, namespace, and ZIP size behaviors implemented for the mapped tests |
 | `errors.go` | `src/Excelze.Net/Errors.cs` | Initial public error set implemented |
 | `excelize.go` | `src/Excelze.Net/excelize.cs` | File model, options, ZIP read path implemented |
 | `file.go` | `src/Excelze.Net/file.cs` | Basic ZIP/XML write path implemented |
