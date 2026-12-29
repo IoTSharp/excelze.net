@@ -41,6 +41,34 @@ comparison.
   reopen validation as a separate correctness pass so it does not contaminate
   the measured write and serialization path.
 
+## First verified five-writer comparison
+
+[Run 52483799609](https://github.com/IoTSharp/excelze.net/actions/runs/52483799609/job/162364664542)
+measured [783ee52](https://github.com/IoTSharp/excelze.net/commit/783ee52c509de0ff124517d7d4ac3c811c06fb8d)
+on Ubuntu 24.04 x64, AMD EPYC 9V74, four logical CPUs, .NET SDK 11.0.101,
+runtime 11.0.1 and Go 1.26.0. Both readers verified all ten files before
+timing. The [reference suite](https://github.com/IoTSharp/excelze.net/actions/runs/52483799609/job/162364664558)
+passed 442 top-level Go tests and one example in its own job.
+
+| Writer | Rows × columns | Mean ms/op | Allocated KiB/op | XLSX bytes |
+| --- | --- | ---: | ---: | ---: |
+| Excelze.Net | 128 × 16 | 3.687 | 2,390.88 | 16,242 |
+| Go Excelize | 128 × 16 | 9.736 | 4,258.63 | 18,333 |
+| ClosedXML 0.105.1 | 128 × 16 | 6.992 | 2,922.61 | 19,134 |
+| XLibur.Bundle 0.961.1-rc.39 | 128 × 16 | 1.717 | 607.46 | 26,986 |
+| Open XML SDK 3.5.1 | 128 × 16 | 6.067 | 2,748.99 | 10,547 |
+| Excelze.Net | 1024 × 16 | 36.263 | 18,287.86 | 101,052 |
+| Go Excelize | 1024 × 16 | 66.476 | 29,808.72 | 104,622 |
+| ClosedXML 0.105.1 | 1024 × 16 | 48.771 | 20,186.22 | 104,922 |
+| XLibur.Bundle 0.961.1-rc.39 | 1024 × 16 | 6.533 | 2,574.33 | 179,814 |
+| Open XML SDK 3.5.1 | 1024 × 16 | 47.502 | 21,878.42 | 72,854 |
+
+The coordinate means were 18.66 ns for strings and 18.56 ns for spans.
+Neither reported a managed allocation. The difference is too small to
+justify an optimization decision from this run. XLibur had the lowest
+mean write time at both sizes and produced the largest packages. The
+results describe this short run and this input pattern only.
+
 ## Historical .NET 11 smoke result
 
 This early run predates the type check. The Open XML SDK writer stored numeric
