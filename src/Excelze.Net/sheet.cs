@@ -126,6 +126,11 @@ public sealed partial class File
             {
                 _activeSheetIndex = 0;
             }
+            else if (index < _activeSheetIndex)
+            {
+                // 删除活动页之前的工作表后，活动索引必须随列表左移，仍指向原工作表。
+                _activeSheetIndex--;
+            }
             else
             {
                 _activeSheetIndex = Math.Min(_activeSheetIndex, _worksheets.Count - 1);
