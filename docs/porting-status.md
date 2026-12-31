@@ -18,9 +18,9 @@
 | `excelize.go` | `src/Excelze.Net/excelize.cs` | File model, options, ZIP read path and deferred worksheet row errors implemented |
 | `file.go` | `src/Excelze.Net/file.cs` | Basic ZIP/XML write path implemented |
 | `cell.go` | `src/Excelze.Net/cell.cs` | Primitive and unsigned values, float precision, special values, Unicode limits and row writes |
-| `sheet.go` | `src/Excelze.Net/sheet.cs` | Basic worksheet lifecycle implemented, including active-sheet index adjustment after deleting an earlier worksheet |
-| `rows.go` | `src/Excelze.Net/rows.cs` | In-memory row traversal, sparse rows, row height and visibility implemented for the mapped lifecycle cases, with deferred XML error propagation |
-| `col.go` | `src/Excelze.Net/col.cs` | Column values, `Cols` iterator, sparse column traversal, widths, and visibility implemented for the mapped lifecycle cases |
+| `sheet.go` | `src/Excelze.Net/sheet.cs` | Worksheet lifecycle and dimension APIs implemented, including active-sheet index adjustment, dimension normalization, XML round trip, and malformed dimension rejection |
+| `rows.go` | `src/Excelze.Net/rows.cs` | In-memory row traversal, sparse rows, row height and visibility implemented for the mapped lifecycle cases, with deferred XML error propagation and invalid row boundary coverage |
+| `col.go` | `src/Excelze.Net/col.cs` | Column values, `Cols` iterator, sparse column traversal, widths, visibility, and maximum column boundary coverage implemented for the mapped lifecycle cases |
 | `date.go` | `src/Excelze.Net/date.cs` | Excel 1900 and 1904 date conversions implemented |
 | `merge.go` | `src/Excelze.Net/merge.cs` | Basic merged range read, write, merge, and unmerge implemented |
 | `templates.go`, `xml*.go`, remaining sources | Pending | The upstream files are reference paths only and are not copied into this repository |

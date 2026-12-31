@@ -1,3 +1,4 @@
+// 中文说明：本文件负责工作簿模型、归档读取和工作表 XML 解析。
 // Port of upstream excelize.go and the initial File model.
 // Upstream commit: 1449cf6548318e30cb4f1ae280ab5bd1332cbc80.
 
@@ -294,6 +295,9 @@ public sealed partial class File : IDisposable
     {
         var document = XDocument.Load(new MemoryStream(bytes));
         var ns = XNamespace.Get(Constants.SpreadsheetNamespace);
+        var dimension = document.Root?.Element(ns + "dimension")?.Attribute("ref")?.Value;
+        // 中文说明：缺失 dimension 时保留空值，避免把损坏或精简 XML 伪装成 A1。
+        worksheet.Dimension = dimension is null ? string.Empty : NormalizeDimension(dimension);
         foreach (var column in document.Descendants(ns + "cols").Elements(ns + "col"))
         {
             var min = ReadIntAttribute(column, "min", 0);
@@ -421,6 +425,8 @@ public sealed partial class File : IDisposable
 
         internal string Name { get; set; }
         internal int SheetId { get; }
+        // 中文说明：记录 worksheet XML 的 dimension 声明，支持显式清空和重载保持。
+        internal string Dimension { get; set; } = "A1";
         internal Dictionary<(int Column, int Row), CellValue> Cells { get; } = [];
         internal Dictionary<int, ColumnValue> Columns { get; } = [];
         internal Dictionary<int, RowValue> Rows { get; } = [];

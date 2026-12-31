@@ -1,3 +1,4 @@
+// 中文说明：本文件负责工作簿 XML/ZIP 序列化、保存和关闭生命周期。
 // Port of upstream excelize/file.go write and lifecycle operations.
 // Upstream commit: 1449cf6548318e30cb4f1ae280ab5bd1332cbc80.
 
@@ -231,6 +232,12 @@ public sealed partial class File
                     new XAttribute("width", item.Value.Width.ToString("G17", CultureInfo.InvariantCulture)),
                     new XAttribute("customWidth", "1"),
                     item.Value.Visible ? null : new XAttribute("hidden", "1")))));
+        }
+
+        if (!string.IsNullOrEmpty(worksheet.Dimension))
+        {
+            // 中文说明：dimension 放在 sheetData 前，保持工作表 XML 的常见元素顺序。
+            children.Add(new XElement(ns + "dimension", new XAttribute("ref", worksheet.Dimension)));
         }
 
         children.Add(new XElement(ns + "sheetData", rows));

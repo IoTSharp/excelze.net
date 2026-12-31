@@ -199,6 +199,78 @@ public sealed class WorksheetLifecycleTests
         Assert.Throws<ExcelizeException>(() => file.GetColVisible("Sheet:1", "A"));
     }
 
+    /// <summary>迁移上游 TestSheetDimension，验证维度默认值、清空、边界和非法引用。</summary>
+    [TestMethod]
+    public void TestSheetDimensionLifecycle()
+    {
+        using var file = Excelize.NewFile();
+        Assert.AreEqual("A1", file.GetSheetDimension("Sheet1"));
+
+        file.SetSheetDimension("Sheet1", string.Empty);
+        Assert.AreEqual(string.Empty, file.GetSheetDimension("Sheet1"));
+
+        foreach (var dimension in new[] { "A1", "A1:D5", "A1:XFD1048576", "a1", "A1:d5" })
+        {
+            file.SetSheetDimension("Sheet1", dimension);
+            Assert.AreEqual(dimension.ToUpperInvariant(), file.GetSheetDimension("Sheet1"));
+        }
+
+        using var buffer = file.WriteToBuffer();
+        using var reopened = Excelize.Open(buffer);
+        Assert.AreEqual("A1:D5", reopened.GetSheetDimension("Sheet1"));
+
+        foreach (var invalid in new[] { "A-1", "A1:B-1", "A1:XFD1048577", "123", "A:B", ":B10", "XFE1", "A1048577", "ZZZ", "A1:B3:D5" })
+        {
+            Assert.Throws<ExcelizeException>(() => file.SetSheetDimension("Sheet1", invalid), invalid);
+        }
+
+        Assert.Throws<ErrSheetNotExist>(() => file.GetSheetDimension("SheetN"));
+        Assert.Throws<ExcelizeException>(() => file.GetSheetDimension(string.Empty));
+    }
+
+    /// <summary>验证行列 API 接受 Excel 最大坐标并拒绝越界坐标。</summary>
+    [TestMethod]
+    public void TestRowAndColumnBoundaryValidation()
+    {
+        using var file = Excelize.NewFile();
+
+        file.SetRowHeight("Sheet1", 1_048_576, 20);
+        Assert.AreEqual(20d, file.GetRowHeight("Sheet1", 1_048_576));
+        Assert.Throws<ExcelizeException>(() => file.SetRowHeight("Sheet1", 1_048_577, 20));
+        Assert.Throws<ExcelizeException>(() => file.GetRowVisible("Sheet1", 1_048_577));
+
+        file.SetColWidth("Sheet1", "XFD", "XFD", 12);
+        Assert.AreEqual(12d, file.GetColWidth("Sheet1", "XFD"));
+        Assert.Throws<ExcelizeException>(() => file.SetColWidth("Sheet1", "XFE", "XFE", 12));
+        Assert.Throws<ExcelizeException>(() => file.GetColVisible("Sheet1", "XFE"));
+    }
+
+    /// <summary>验证工作表 XML 中的非法行号会保留为延迟迭代错误。</summary>
+    [TestMethod]
+    public void TestRowsRejectMalformedRowNumberAfterValidRows()
+    {
+        using var file = OpenWorksheetXml($"""
+            <worksheet xmlns="{Constants.SpreadsheetNamespace}"><sheetData>
+                <row r="1"><c r="A1"><v>1</v></c></row>
+                <row r="0" />
+            </sheetData></worksheet>
+            """);
+
+        using var rows = file.Rows("Sheet1");
+        Assert.IsTrue(rows.Next());
+        Assert.AreEqual(1, rows.RowNumber);
+        Assert.IsFalse(rows.Next());
+        Assert.AreEqual(Errors.InvalidRowNumber(0).Message, rows.Error?.Message);
+        Assert.AreEqual(Errors.InvalidRowNumber(0).Message, Assert.Throws<ExcelizeException>(() => file.GetRows("Sheet1")).Message);
+    }
+
+    /// <summary>验证工作表 XML 中的非法单元格引用会在打开阶段拒绝。</summary>
+    [TestMethod]
+    public void TestWorksheetRejectsMalformedCellReference()
+    {
+        Assert.Throws<ExcelizeException>(() => OpenWorksheetXml($"<worksheet xmlns=\"{Constants.SpreadsheetNamespace}\"><sheetData><row r=\"1\"><c r=\"A\"><v>1</v></c></row></sheetData></worksheet>"));
+    }
+
     private static Excelze.Net.File OpenWorksheetXml(string worksheetXml)
     {
         using var template = Excelize.NewFile();
