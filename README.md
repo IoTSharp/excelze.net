@@ -1,5 +1,7 @@
 # Excelze.Net
 
+<!-- 中文说明：本文件是项目对外入口，概述当前能力、运行方式和验证入口。 -->
+
 Excelze.Net is a C# and .NET 11 Native AOT port of the upstream `excelize` spreadsheet library. The repository name requested for the IoTSharp organization is `excelze.net`.
 
 ## Porting approach
@@ -17,6 +19,8 @@ The upstream reference is `https://github.com/qax-os/excelize` at commit `1449cf
 - Worksheet lifecycle and active-sheet selection
 - Primitive cell values, shared strings, and row traversal
 - Row and column dimensions and visibility
+- Sparse row and column iterators
+- Deferred reporting of worksheet XML rows beyond Excel's maximum row
 - Merged cell ranges
 - XLSX ZIP and XML package writing
 - Bounded unzip size checks

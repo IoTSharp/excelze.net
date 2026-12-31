@@ -1,6 +1,7 @@
 // 中文说明：本文件迁移上游 worksheet、row 和 column 的基础生命周期测试。
 // 重点验证工作表顺序、活动页、稀疏行列、尺寸、可见性以及边界异常。
 
+using System.IO.Compression;
 using Excelze.Net;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -132,6 +133,49 @@ public sealed class WorksheetLifecycleTests
         CollectionAssert.AreEqual(new[] { "", "1", "1", "1" }, columns[3].ToArray());
     }
 
+    /// <summary>迁移上游 TestCols，验证列迭代器保留稀疏单元格的行列顺序。</summary>
+    [TestMethod]
+    public void TestColumnsIteratorPreservesSparseDistribution()
+    {
+        using var file = Excelize.NewFile();
+        foreach (var cell in new[] { "C2", "C3", "C4", "D2", "D3", "D4" })
+        {
+            file.SetCellInt("Sheet1", cell, 1);
+        }
+
+        using var columns = file.Cols("Sheet1");
+        Assert.IsTrue(columns.Next());
+        CollectionAssert.AreEqual(new[] { "", "", "", "" }, columns.Rows().ToArray());
+        Assert.IsTrue(columns.Next());
+        CollectionAssert.AreEqual(new[] { "", "", "", "" }, columns.Rows().ToArray());
+        Assert.IsTrue(columns.Next());
+        CollectionAssert.AreEqual(new[] { "", "1", "1", "1" }, columns.Rows().ToArray());
+        Assert.IsTrue(columns.Next());
+        CollectionAssert.AreEqual(new[] { "", "1", "1", "1" }, columns.Rows().ToArray());
+        Assert.IsFalse(columns.Next());
+        Assert.IsNull(columns.Error);
+    }
+
+    /// <summary>验证读取超出 Excel 行上限的 XML 时，行迭代器保留错误并在结束时报告。</summary>
+    [TestMethod]
+    public void TestRowsReportsMaximumRowErrorAfterValidRows()
+    {
+        using var file = OpenWorksheetXml($"""
+            <worksheet xmlns="{Constants.SpreadsheetNamespace}"><sheetData>
+                <row r="1"><c r="A1"><v>1</v></c></row>
+                <row r="1048577" />
+            </sheetData></worksheet>
+            """);
+
+        using var rows = file.Rows("Sheet1");
+        Assert.IsTrue(rows.Next());
+        Assert.AreEqual(1, rows.RowNumber);
+        CollectionAssert.AreEqual(new[] { "1" }, rows.Columns().ToArray());
+        Assert.IsFalse(rows.Next());
+        Assert.AreEqual(Errors.MaxRows().Message, rows.Error?.Message);
+        Assert.AreEqual(Errors.MaxRows().Message, Assert.Throws<ExcelizeException>(() => file.GetRows("Sheet1")).Message);
+    }
+
     /// <summary>迁移上游 TestColumnVisibility 和 TestColWidth 的基础列生命周期断言。</summary>
     [TestMethod]
     public void TestColumnVisibilityAndWidthLifecycle()
@@ -153,5 +197,20 @@ public sealed class WorksheetLifecycleTests
         Assert.Throws<ExcelizeException>(() => file.SetColVisible("Sheet1", "*", false));
         Assert.Throws<ExcelizeException>(() => file.GetColWidth("SheetN", "A"));
         Assert.Throws<ExcelizeException>(() => file.GetColVisible("Sheet:1", "A"));
+    }
+
+    private static Excelze.Net.File OpenWorksheetXml(string worksheetXml)
+    {
+        using var template = Excelize.NewFile();
+        using var buffer = template.WriteToBuffer();
+        using (var archive = new ZipArchive(buffer, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            archive.GetEntry("xl/worksheets/sheet1.xml")!.Delete();
+            using var writer = new StreamWriter(archive.CreateEntry("xl/worksheets/sheet1.xml").Open());
+            writer.Write(worksheetXml);
+        }
+
+        buffer.Position = 0;
+        return Excelize.Open(buffer);
     }
 }

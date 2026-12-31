@@ -54,7 +54,7 @@ public sealed partial class File
         }
     }
 
-    /// <summary>Returns worksheet rows with trailing blank cells removed.</summary>
+    /// <summary>返回工作表行，并移除每行末尾的空单元格。</summary>
     public IReadOnlyList<IReadOnlyList<string>> GetRows(string sheet, params Options[] options)
     {
         using var rows = Rows(sheet, options);
@@ -69,10 +69,16 @@ public sealed partial class File
             result.Add(rows.Columns());
         }
 
+        // 中文说明：GetRows 不是流式返回，必须把迭代器记录的 XML 错误传递给调用方。
+        if (rows.Error is not null)
+        {
+            throw rows.Error;
+        }
+
         return result;
     }
 
-    /// <summary>Creates a row iterator for a worksheet.</summary>
+    /// <summary>创建按工作表顺序读取的行迭代器。</summary>
     public Rows Rows(string sheet, params Options[] options)
     {
         ObjectDisposedException.ThrowIf(_closed, this);
@@ -85,7 +91,7 @@ public sealed partial class File
                 .OrderBy(group => group.Key)
                 .Select(group => new RowData(group.Key, group.ToDictionary(item => item.Key.Column, item => item.Value)))
                 .ToArray();
-            return new Rows(this, grouped);
+            return new Rows(this, grouped, worksheet.RowError);
         }
     }
 
@@ -110,18 +116,20 @@ public sealed partial class File
     }
 }
 
-/// <summary>In-memory row iterator mirroring the upstream Rows API.</summary>
+/// <summary>在内存中按工作表顺序遍历行，保持上游 Rows API 的基本行为。</summary>
 public sealed class Rows : IDisposable
 {
     private readonly File _file;
     private readonly IReadOnlyList<RowData> _rows;
+    private readonly Exception? _error;
     private int _index = -1;
     private bool _closed;
 
-    internal Rows(File file, IReadOnlyList<RowData> rows)
+    internal Rows(File file, IReadOnlyList<RowData> rows, Exception? error)
     {
         _file = file;
         _rows = rows;
+        _error = error;
     }
 
     /// <summary>Moves to the next non-empty row.</summary>
@@ -155,7 +163,8 @@ public sealed class Rows : IDisposable
     /// <summary>Returns the one-based worksheet row number of the current row.</summary>
     public int RowNumber => _index >= 0 && _index < _rows.Count ? _rows[_index].Number : 0;
 
-    public Exception? Error => null;
+    /// <summary>获取工作表 XML 迭代过程中记录的错误。</summary>
+    public Exception? Error => _error;
 
     public void Close() => Dispose();
 

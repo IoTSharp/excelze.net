@@ -311,6 +311,17 @@ public sealed partial class File : IDisposable
         {
             var rowNumber = ReadIntAttribute(row, "r", previousRow + 1);
             bool validRow = rowNumber is >= 1 and <= Constants.TotalRows;
+            if (rowNumber > Constants.TotalRows)
+            {
+                // 中文说明：保留超限行错误，交给行迭代器在已读行结束后报告。
+                worksheet.RowError ??= Errors.MaxRows();
+            }
+            else if (rowNumber < Constants.MinColumns)
+            {
+                // 中文说明：无效行号同样保留，避免读取阶段静默丢失损坏输入。
+                worksheet.RowError ??= Errors.InvalidRowNumber(rowNumber);
+            }
+
             previousRow = validRow ? rowNumber : 0;
 
             var hasHeight = row.Attribute("ht") is not null;
@@ -413,6 +424,8 @@ public sealed partial class File : IDisposable
         internal Dictionary<(int Column, int Row), CellValue> Cells { get; } = [];
         internal Dictionary<int, ColumnValue> Columns { get; } = [];
         internal Dictionary<int, RowValue> Rows { get; } = [];
+        // 中文说明：记录工作表 XML 的行级读取错误，保持流式 API 的延迟错误语义。
+        internal Exception? RowError { get; set; }
         internal List<MergeRange> MergedRanges { get; } = [];
     }
 
